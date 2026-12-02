@@ -153,7 +153,8 @@ def git_tree_hash(directory) -> str:
                 continue
             mode, sha = b"40000", sub
         else:
-            mode = b"100755" if os.access(p, os.X_OK) else b"100644"
+            # Windows has no exec bit: os.access(X_OK) is true for every file there.
+            mode = b"100755" if os.name != "nt" and os.access(p, os.X_OK) else b"100644"
             sha = _blob_sha1(p.read_bytes())
         # git sorts tree entries by name, a directory as if it ended in '/'.
         key = p.name.encode() + (b"/" if mode == b"40000" else b"")
