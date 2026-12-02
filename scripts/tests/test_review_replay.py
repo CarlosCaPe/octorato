@@ -44,7 +44,31 @@ import review_replay as rr  # noqa: E402
 CASES, _PROBS = rr.load_cases(ROOT / rr.FIXTURES_REL)
 GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 GIT_ENV.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
-               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid",
+               # Commit the bytes on disk: a host core.autocrlf=true would store
+               # CRLF checkouts as LF blobs that no longer hash like the files.
+               GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf",
+               GIT_CONFIG_VALUE_0="false")
+
+
+def executable(path):
+    """A shebang stub as something the OS can run: itself on POSIX, on Windows
+    (no shebangs) an .exe built from pip's distlib launcher. A .cmd wrapper
+    will not do: cmd.exe cuts an argument at its first newline, and the
+    prompt the runner passes is multi-line."""
+    path = Path(path)
+    path.chmod(0o755)
+    if os.name != "nt":
+        return path
+    import io, zipfile
+    from pip._vendor import distlib
+    launcher = (Path(distlib.__file__).parent / "t64.exe").read_bytes()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("__main__.py", path.read_text(encoding="utf-8"))
+    exe = path.with_suffix(".exe")
+    exe.write_bytes(launcher + f'#!"{sys.executable}"\n'.encode() + buf.getvalue())
+    return exe
 
 
 def answer(case, verdict):
@@ -143,7 +167,7 @@ class FixtureSet(unittest.TestCase):
             d = Path(tmp) / "registry" / "replay" / "fixtures"
             shutil.copytree(ROOT / rr.FIXTURES_REL, d)
             (d / "sub").mkdir()
-            (d / "sub" / "x.json").write_text("{}\n", encoding="utf-8")
+            (d / "sub" / "x.json").write_bytes(b"{}\n")
             subprocess.run(["git", "init", "-q", tmp], check=True, env=GIT_ENV)
             subprocess.run(["git", "-C", tmp, "add", "-A"], check=True, env=GIT_ENV)
             subprocess.run(["git", "-C", tmp, "commit", "-qm", "f"], check=True, env=GIT_ENV)
@@ -266,8 +290,15 @@ STUB = textwrap.dedent('''\
     if argv == ["--version"]:
         print("stub-cli 9.9.9"); sys.exit(0)
     model = argv[argv.index("--model") + 1] if "--model" in argv else argv[argv.index("-m") + 1]
+    # Parallel callers: append under a mkdir lock, since Windows has no atomic append.
+    while True:
+        try:
+            os.mkdir(os.environ["STUB_LOG"] + ".lock"); break
+        except OSError:  # FileExistsError, or PermissionError while it is removed
+            pass
     with open(os.environ["STUB_LOG"], "a") as fh:
         fh.write(model + "\\n")
+    os.rmdir(os.environ["STUB_LOG"] + ".lock")
     if os.environ.get("STUB_REFUSE") == model:
         print("API Error: 429 quota exceeded for this account", file=sys.stderr); sys.exit(1)
     prompt = argv[-1]
@@ -532,7 +563,7 @@ class RunnerEndToEnd(RepoCase):
         super().setUp()
         self.stub = Path(self._tmp.name) / "stub-cli"
         self.stub.write_text(STUB.format(py=sys.executable), encoding="utf-8")
-        self.stub.chmod(0o755)
+        self.stub = executable(self.stub)
         self.log = Path(self._tmp.name) / "calls.log"
         self.env = dict(os.environ, STUB_LOG=str(self.log),
                         STUB_FIXTURES=str(self.root / rr.FIXTURES_REL))
@@ -583,7 +614,7 @@ class RunnerEndToEnd(RepoCase):
         broken = Path(self._tmp.name) / "broken-cli"
         broken.write_text(f"#!{sys.executable}\nimport sys\nprint('not logged in', file=sys.stderr)\n"
                           "sys.exit(1)\n", encoding="utf-8")
-        broken.chmod(0o755)
+        broken = executable(broken)
         cp = subprocess.run([sys.executable, str(SCRIPTS / "review_replay.py"), "run", "--root",
                              str(self.root), "--cli", str(broken), "--baseline"],
                             capture_output=True, text=True, env=self.env, timeout=600)
@@ -624,7 +655,7 @@ class RunnerEndToEnd(RepoCase):
         slow = Path(self._tmp.name) / "slow-cli"
         slow.write_text(f"#!{sys.executable}\nimport sys, time\n"
                         "time.sleep(5) if sys.argv[-1] == 'slow' else sys.exit(3)\n", encoding="utf-8")
-        slow.chmod(0o755)
+        slow = executable(slow)
         call = rr.cli_caller("codex", str(slow), "m1", 0.5, self._tmp.name)
         self.assertEqual(call("slow")["status"], "timeout")
         self.assertEqual(call("fail")["status"], "failed")
@@ -734,7 +765,7 @@ class EngineArgv(unittest.TestCase):
             cli.write_text(f"#!{sys.executable}\nimport os\n"
                            "print(os.environ.get('GEMINI_CLI_TRUST_WORKSPACE', 'unset'))\n",
                            encoding="utf-8")
-            cli.chmod(0o755)
+            cli = executable(cli)
             got = {e: rr.cli_caller(e, str(cli), "m1", 30, tmp)("p")["stdout"].strip()
                    for e in ("gemini", "codex")}
         self.assertEqual(got, {"gemini": "true", "codex": "unset"})
