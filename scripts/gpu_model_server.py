@@ -276,7 +276,8 @@ def cmd_up(d: dict, execute: bool, out=print) -> int:
     try:
         argv = launch_argv(d, root_device, path)
         if not execute:
-            out("dry-run (add --execute to launch): " + _show(argv))
+            out("dry-run (add --execute to launch): "
+                + _show(launch_argv(d, root_device, "<user-data-file>")))
             return 0
         iid = _cloud(argv).strip()
         out(f"launched {iid}; self-shutdown in {d['max_minutes']} min; "
@@ -294,7 +295,7 @@ def _readiness(d: dict, iid: str) -> str:
     name = re.escape(str(d["name"]))
     if re.search(rf"MODEL-SERVER FAILED {name}( |$)", text, re.M):
         return "FAILED"
-    if re.search(rf"MODEL-SERVER READY {name}$", text, re.M):
+    if re.search(rf"MODEL-SERVER READY {name}\r?$", text, re.M):
         return "READY"
     return "BOOTING"
 
@@ -518,11 +519,13 @@ def selftest() -> int:  # noqa: C901 (one check per criterion, kept flat on purp
                           ["i-0b", "running", "2026-12-02T23:00:00+00:00"],
                           ["i-0c", "pending", "2026-12-03T00:59:00+00:00"],
                           ["i-0d", "shutting-down", "2026-12-03T00:10:00+00:00"],
+                          ["i-0f", "running", "2026-12-03T00:50:00+00:00"],
                           ["i-0e", "running", "2026-12-03T00:40:00+00:00"]],
                      console={"i-0a": "... MODEL-SERVER READY t\n",
                               "i-0b": "MODEL-SERVER READY t\n",
                               "i-0d": "MODEL-SERVER FAILED t pull\n",
-                              "i-0e": "MODEL-SERVER READY tt\n"})
+                              "i-0e": "MODEL-SERVER READY tt\n",
+                              "i-0f": "MODEL-SERVER READY t\r\n"})
         lines: list[str] = []
         calls.clear()
         cmd_status(dd, out=lines.append, now=now)
@@ -534,6 +537,8 @@ def selftest() -> int:  # noqa: C901 (one check per criterion, kept flat on purp
               "status BOOTING")
         check("AC-16", "i-0d shutting-down launched 2026-12-03T00:10:00+00:00 0 min left FAILED" in text,
               "status FAILED on a non-running row")
+        check("AC-16", "i-0f running launched 2026-12-03T00:50:00+00:00 40 min left READY" in text,
+              "a CRLF console still reads READY")
         check("AC-16", text.rstrip().endswith("BOOTING") and "i-0e" in text.splitlines()[-1],
               "another server's Ready_Line is not this one's")
         state.update(any=[["i-0a", "running", "x"], ["i-0c", "stopped", "x"]])
