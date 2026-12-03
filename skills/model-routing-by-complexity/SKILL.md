@@ -69,6 +69,10 @@ Detect with `CURSOR_AGENT=1`. Use **only** Cursor Task `model` slugs the harness
 
 List prices for FinOps live in `scripts/_pricing.py` (Anthropic + xAI). Composer / bundled GPT have **no list row yet** — FinOps reports `$0` list rather than inventing Sonnet rates. Cursor subscription billing may differ from list — treat USD as value-extracted unless reconciling a real invoice.
 
+### Off-vendor mechanical (model server)
+
+When the vendor's mechanical model is unavailable, or the work should not leave infrastructure the operator controls, a **model server** can take mechanical-tier text work: an open-weight model on an on-demand GPU, started with `scripts/gpu_model_server.py`. It is a model server, not a runtime: it returns text that the calling runtime checks, and it never does build or judgment. The measurement, the cold-start cost and the rules are in `docs/architecture/multi-runtime.md`, section "Model servers are not runtimes".
+
 ## How to apply in Octorato tooling
 
 Both layers already expose a per-call `model` override. Set `model` by the **tier**, then bind to the runtime's slug:

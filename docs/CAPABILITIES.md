@@ -9,7 +9,7 @@
 | Skills | 249 |
 | Agents | 167 |
 | Divisions | 13 |
-| Scripts: wired | 149 |
+| Scripts: wired | 150 |
 | Scripts: orphan | 7 |
 | Rules | 110 |
 | Hook entries | 63 |
@@ -502,7 +502,7 @@
 | Tool Evaluator | Expert technology assessment specialist focused on evaluating, testing, and recommending tools, software, and platforms ... |
 | Workflow Optimizer | Expert process improvement specialist focused on analyzing, optimizing, and automating workflows across all business fun... |
 
-## Scripts (156)
+## Scripts (157)
 
 | Script | Purpose | Status |
 |---|---|---|
@@ -585,6 +585,7 @@
 | generate_memory_map.py | Memory Map Generator , TF-IDF + cosine index over the brain's life-memories. WHY THIS EXISTS The con... | wired |
 | generate_neural_map.py | generate_neural_map.py , Octopus Connectome Generator Builds a deep neural connectivity map inspired... | wired |
 | github_trending_digest.py | GitHub Trending Daily Curation , feeds the brain. Pulls top trending from 3 sources (GH/HN/PH), clas... | wired |
+| gpu_model_server.py | gpu_model_server.py: an on-demand, capped GPU model server for mechanical-tier work. | wired |
 | grafo-gate.py | PreToolUse Bash hook: the forcing function for graph-before-grep. | wired |
 | grafo-ledger-check.py | Stop hook , the graph-before-grep teeth (turn-scoped). | wired |
 | grafo-turn-reset.py | UserPromptSubmit hook , reset the per-turn graph ledger. | wired |

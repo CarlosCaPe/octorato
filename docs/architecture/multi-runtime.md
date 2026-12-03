@@ -63,6 +63,16 @@ One row per entry of `registry/runtimes.yaml` (`tiers`). A `supported` runtime m
 | **Gemini CLI** | `gap` | not bound | not bound | not bound | not bound | Unmeasured: the model list of the account tier (`registry/census/gemini.json` `account_tier.measured` false). The only slug in the census, `gemini-3.8-flash`, is named by the 429 error of the live call; it exists, its tier is not measured. |
 | **Codex CLI** | `gap` | not bound | not bound | not bound | not bound | Unmeasured: the session model (`registry/census/codex.json` `account_tier.model` null) and the slugs plan `free` offers; the census names no Codex slug. |
 
+## Model servers are not runtimes
+
+A runtime loads the brain, fires the hooks and runs the gates. A **model server** does none of that: it answers HTTP requests with text. It never gets a row in `registry/runtimes.yaml` and never binds a tier slug there. A runtime that already loads the brain may call one for **mechanical**-tier text work (extract, classify, format, translate), where the output is text the runtime checks, never a tool action. Build and judgment stay on the runtime's own engines: the verifier must be at least as strong as the builder.
+
+The point is vendor independence for the cheapest tier. If a vendor's hosted model is down, rate-limited or out of policy, mechanical work can still run on an open-weight model the operator controls.
+
+Tool: `scripts/gpu_model_server.py` (`plan`, `up`, `status`, `tunnel`, `down`; dry-run unless `--execute`; `--selftest`). Config: `registry/model-servers.yaml` (generic) plus the gitignored `company/config/model-servers.json` (account keys). Each instance has a guest-side self-shutdown of at most 55 minutes. Access goes through a session-manager port forward, with no inbound port. Spec: `docs/specs/202612030652-gpu-model-server/`.
+
+Measured on 2026-12-03 (source: `docs/specs/202612030652-gpu-model-server/measurement.md`): an on-demand `g6.xlarge` (NVIDIA L4, 23034 MiB) ran Ollama with `qwen3-coder:30b`. It generated 49.33 tok/s warm and emitted the expected tool call in 2 of 2 runs. The cold load took 570 s, and the cause (disk or GPU) was not measured. On that hardware the model is fast enough for mechanical work. Plan around the cold start.
+
 ## Q2 MCP check is runtime-aware
 
 Same priority everywhere: **registered MCP → register official MCP if one exists → REST → SDK → scrape (last resort).**
