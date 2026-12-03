@@ -15,6 +15,12 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-02]: v12.6.2
+### Fixes
+- fix(review-replay): pass the replay tests on Windows (#487)
+### Other
+- docs(changelog): backfill v12.6.1 (#486)
+
 ## [2026-11-28]: v12.6.1
 ### Fixes
 - fix(panel): accept the block from a reviewer tool input; bind one provenance footer (#485)
