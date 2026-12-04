@@ -15,6 +15,12 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-03]: v12.7.0
+### Features
+- feat(model-servers): add on-demand GPU model server tool (#489)
+### Other
+- docs(changelog): backfill v12.6.2 (#488)
+
 ## [2026-12-02]: v12.6.2
 ### Fixes
 - fix(review-replay): pass the replay tests on Windows (#487)
