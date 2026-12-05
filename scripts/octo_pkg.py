@@ -29,7 +29,9 @@ Install, for a skill:
   3. the tree hash recomputed over every file except `skill.json` and
      `skill.json.sig` must equal the embedded `tree_sha256`
   4. `ssh-keygen -Y verify -n octorato-pkg` must pass against a principal in
-     registry/pkg-signers.pub or the gitignored company/config/pkg-signers
+     registry/pkg-signers.pub or the gitignored company/config/pkg-signers;
+     only ed25519 and ECDSA lines count (ALLOWED_SIGNER_KEYTYPES), so an RSA or
+     DSA line is never a principal and never reaches ssh-keygen
   5. only then is anything copied: to `skills/vendor/<name>` (gitignored), with
      `skills/<name>` as a symlink to it so the runtime's documented discovery path
      (`~/.claude/skills/<name>/SKILL.md`) loads it, and `skills/<name>` appended to
@@ -231,6 +233,44 @@ SIG_NAME = "skill.json.sig"
 LOCK_REL = "packages.lock.json"
 PUBLIC_SIGNERS_REL = "registry/pkg-signers.pub"
 PRIVATE_SIGNERS_REL = "company/config/pkg-signers"
+# Key types an allowed-signers line may carry. RSA (`ssh-rsa`, also the type an
+# rsa-sha2-* signature is made with) and DSA are left out on purpose: a principal
+# backed only by one of them is not a principal, and a line carrying one is never
+# handed to ssh-keygen. Both checks matter because `ssh-keygen -Y verify -f <file>
+# -I <principal>` accepts ANY line of the file for that principal, so dropping the
+# principal from known_principals alone would still let an RSA line sitting next
+# to an ed25519 line for the same principal verify.
+ALLOWED_SIGNER_KEYTYPES = frozenset({
+    "ssh-ed25519",
+    "sk-ssh-ed25519@openssh.com",
+    "ecdsa-sha2-nistp256",
+    "ecdsa-sha2-nistp384",
+    "ecdsa-sha2-nistp521",
+    "sk-ecdsa-sha2-nistp256@openssh.com",
+})
+_KEYTYPE_TOKEN = re.compile(r"^(?:ssh-|ecdsa-|sk-)[A-Za-z0-9@.+-]+$")
+
+
+def signer_line_keytype(line: str) -> str | None:
+    """The key type of one allowed-signers line, or None when it carries none.
+
+    Format (ssh-keygen(1) ALLOWED SIGNERS): `principals [options] keytype base64
+    [comment]`. Options can hold quoted spaces (namespaces="a b"), so the line is
+    split with shlex, and the key type is the first token after the principals
+    that has the shape of one. A line shlex cannot split has no type we can trust.
+    """
+    try:
+        toks = shlex.split(line, comments=False, posix=True)
+    except ValueError:
+        return None
+    for tok in toks[1:]:
+        if _KEYTYPE_TOKEN.match(tok):
+            return tok
+    return None
+
+
+def signer_line_allowed(line: str) -> bool:
+    return signer_line_keytype(line) in ALLOWED_SIGNER_KEYTYPES
 ARMS_PATHS_REL = "company/config/arms-paths.json"
 ARMS_ROOT_REL = "company/config/arms-root"
 VENDOR_REL = "skills/vendor"
@@ -812,6 +852,9 @@ class Brain:
                 ln = ln.strip()
                 if not ln or ln.startswith("#"):
                     continue
+                if not signer_line_allowed(ln):
+                    # RSA, DSA or an unreadable type: never a principal
+                    continue
                 principal = ln.split()[0]
                 # a comma-separated principal list is legal in allowed_signers
                 for p in principal.split(","):
@@ -1149,16 +1192,29 @@ def _verify_signature(brain: Brain, mpath: Path, sig_path: Path) -> str:
                        f"or {PRIVATE_SIGNERS_REL}")
     payload = read_bytes(mpath, mpath.name)
     last = ""
-    for principal, signers_file in principals.items():
-        cp = _run(["ssh-keygen", "-Y", "verify", "-f", str(signers_file),
-                   "-I", principal, "-n", SIG_NAMESPACE, "-s", str(sig_path)],
-                  stdin_bytes=payload)
-        if cp.returncode == 0:
-            return principal
-        last = (cp.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
-        last = last[0]
+    # ssh-keygen gets a copy of each signers file with only the allowed key types,
+    # never the file itself: it would accept any line of it for the principal.
+    with tempfile.TemporaryDirectory(prefix="octo-pkg-signers-") as td:
+        filtered: dict[Path, Path] = {}
+        for i, f in enumerate(dict.fromkeys(principals.values())):
+            text = read_text(f, str(f))
+            keep = [ln for ln in text.splitlines()
+                    if ln.strip() and not ln.strip().startswith("#")
+                    and signer_line_allowed(ln.strip())]
+            out = Path(td) / f"signers-{i}"
+            out.write_text("\n".join(keep) + "\n", encoding="utf-8")
+            filtered[f] = out
+        for principal, signers_file in principals.items():
+            cp = _run(["ssh-keygen", "-Y", "verify", "-f", str(filtered[signers_file]),
+                       "-I", principal, "-n", SIG_NAMESPACE, "-s", str(sig_path)],
+                      stdin_bytes=payload)
+            if cp.returncode == 0:
+                return principal
+            last = (cp.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
+            last = last[0]
     raise PkgError(f"signature does not verify for any known principal "
-                   f"({', '.join(sorted(principals))}): {last}")
+                   f"({', '.join(sorted(principals))}; key types other than "
+                   f"{', '.join(sorted(ALLOWED_SIGNER_KEYTYPES))} are ignored): {last}")
 
 
 # --------------------------------------------------------------------------
@@ -4214,6 +4270,36 @@ def selftest(fixture: Path, real: Brain) -> int:
         check("uninstall clears the stray link the WARN named",
               main(["--brain", str(brain.root), "verify", "--all"]) == 0
               and not link.is_symlink())
+
+        # 17. an RSA signer is never trusted, not even next to a good ed25519 line for
+        # the same principal (ssh-keygen would accept either line of the file).
+        rsa_key = keydir / "release-rsa"
+        cp = _run(["ssh-keygen", "-t", "rsa", "-b", "3072", "-N", "", "-C",
+                   "octorato-selftest-rsa", "-f", str(rsa_key)])
+        check("ssh-keygen minted the RSA probe key", cp.returncode == 0)
+        signers_path = brain.root / PUBLIC_SIGNERS_REL
+        good_signers = signers_path.read_text(encoding="utf-8")
+        rsa_pub = rsa_key.with_suffix(".pub").read_text(encoding="utf-8").split()
+        signers_path.write_text(
+            good_signers + f"octorato-release {rsa_pub[0]} {rsa_pub[1]}\n", encoding="utf-8")
+        rsa_src = tmp / "rsa-signed"
+        shutil.copytree(signed, rsa_src)
+        _sign(rsa_key, rsa_src / "skill.json")
+        rc = main(["--brain", str(brain.root), "install", str(rsa_src)])
+        check("package signed by an RSA key listed beside the ed25519 one exits 1", rc == 1)
+        check("the RSA-signed package copied nothing",
+              not dest.exists() and not link.is_symlink())
+        signers_path.write_text(f"octorato-rsa-only {rsa_pub[0]} {rsa_pub[1]}\n",
+                                encoding="utf-8")
+        check("a principal backed only by RSA is not a known principal",
+              "octorato-rsa-only" not in brain.known_principals())
+        check("signer_line_keytype reads the type past quoted options",
+              signer_line_keytype('p namespaces="a b",cert-authority ssh-ed25519 AAAA c')
+              == "ssh-ed25519")
+        signers_path.write_text(good_signers, encoding="utf-8")
+        rc = main(["--brain", str(brain.root), "install", str(signed)])
+        check("the ed25519-signed package still installs with RSA lines gone", rc == 0)
+        main(["--brain", str(brain.root), "uninstall", name])
 
         # ---- the ARM leg -------------------------------------------------------
         # This selftest is what brain_doctor runs as the gate-liveness proof, and it
