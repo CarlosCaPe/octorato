@@ -107,6 +107,18 @@ edges:
     kind: appears_in
     note: "A major version (e.g. v3.0) is announced in several places — bump them together."
 
+  - id: gpu-model-server
+    concept: "on-demand GPU model server (a model server is not a runtime; off-vendor mechanical tier)"
+    appears_in:
+      - scripts/gpu_model_server.py
+      - registry/model-servers.yaml
+      - docs/architecture/multi-runtime.md
+      - skills/model-routing-by-complexity/SKILL.md
+      - docs/specs/202612030652-gpu-model-server/feature.md
+    kind: appears_in
+    single_source: "docs/specs/202612030652-gpu-model-server/measurement.md (the measured numbers)"
+    note: "The measured numbers live once in measurement.md; the registry, the doc section and the skill pointer cite it. A new measurement updates all of them together."
+
   - id: model-routing-ladder
     concept: "model routing ladder (Haiku mechanical / Sonnet specified bulk / Opus build default / Fable all judgment)"
     appears_in:

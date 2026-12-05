@@ -19,3 +19,7 @@ knowledge/repo-deep-learn/** linguist-vendored
 # comparison fails while the code under test is correct.
 registry/fixtures/** text eol=lf
 scripts/tests/claude-md-samples/** text eol=lf
+
+# Replay inputs are hashed byte for byte against git blobs; keep them LF on every OS.
+scripts/review_replay.py text eol=lf
+registry/replay/fixtures/** text eol=lf

@@ -15,6 +15,71 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-03]: v12.7.0
+### Features
+- feat(model-servers): add on-demand GPU model server tool (#489)
+### Other
+- docs(changelog): backfill v12.6.2 (#488)
+
+## [2026-12-02]: v12.6.2
+### Fixes
+- fix(review-replay): pass the replay tests on Windows (#487)
+### Other
+- docs(changelog): backfill v12.6.1 (#486)
+
+## [2026-11-28]: v12.6.1
+### Fixes
+- fix(panel): accept the block from a reviewer tool input; bind one provenance footer (#485)
+
+## [2026-11-28]: v12.6.0
+### Features
+- feat(panel): accept a two-line final report backed by an earlier block (#484)
+
+## [2026-11-28]: v12.5.3
+### Other
+- chore(review): record the Fable baseline replay (#483)
+
+## [2026-11-27]: v12.5.2
+### Fixes
+- fix(review): write no candidate record when the engine refuses for quota (#482)
+
+## [2026-11-27]: v12.5.1
+### Fixes
+- fix(review): check the held-out set before any live replay call (#481)
+
+## [2026-11-27]: v12.5.0
+### Features
+- feat(review): replay that qualifies external reviewers, spec task T20 (#478)
+
+## [2026-11-27]: v12.4.0
+### Features
+- feat(comms): no-menu gate decides approval asks with /choice (#480)
+
+## [2026-11-27]: v12.3.1
+### Other
+- docs(execution-bias): every operator step carries its verified link (#479)
+- docs(changelog): backfill v12.3.0 (#476)
+
+## [2026-11-23]: v12.3.0
+### Features
+- feat(skills): add zero-knowledge-credential-handoff skill (#475)
+### Other
+- docs(changelog): backfill v12.2.2 (#474)
+
+## [2026-11-20]: v12.2.2
+### Other
+- chore(gitignore): ignore harness policy-limits and remote-settings caches (#471)
+
+## [2026-11-20]: v12.2.1
+### Fixes
+- fix(tests): stop-block word count and four Windows test failures (#470)
+
+## [2026-11-20]: v12.2.0
+### Features
+- feat(gates): record provenance off-screen, show it on request (#469)
+### Other
+- docs(changelog): backfill v12.1.0 (#468)
+
 ## [2026-11-18]: v12.1.0
 ### Features
 - feat(skills): add narrative-3d-prose voice skill with VOZ-3D QA rubric (#463)

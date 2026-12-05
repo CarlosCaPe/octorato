@@ -6,15 +6,15 @@
 
 | Metric | Count |
 |---|---|
-| Skills | 248 |
+| Skills | 249 |
 | Agents | 167 |
 | Divisions | 13 |
-| Scripts: wired | 147 |
+| Scripts: wired | 150 |
 | Scripts: orphan | 7 |
-| Rules | 109 |
+| Rules | 111 |
 | Hook entries | 63 |
 
-## Skills (248)
+## Skills (249)
 
 | Name | Description |
 |---|---|
@@ -266,6 +266,7 @@
 | workspace-skill-discovery | Discover and include ALL skills across the workspace , not just global ones. Use at the start of every session or when t... |
 | wrangler | Cloudflare Workers CLI for deploying, developing, and managing Workers, KV, R2, D1, Vectorize, Hyperdrive, Workers AI, C... |
 | yeet | Use only when the user explicitly asks to stage, commit, push, and open a GitHub pull request in one flow using the GitH... |
+| zero-knowledge-credential-handoff | Deliver credentials (new account passwords, initial logins) to end users when the agent, and ideally the operator, must ... |
 
 ## Agents by Division (167 across 13 divisions)
 
@@ -501,7 +502,7 @@
 | Tool Evaluator | Expert technology assessment specialist focused on evaluating, testing, and recommending tools, software, and platforms ... |
 | Workflow Optimizer | Expert process improvement specialist focused on analyzing, optimizing, and automating workflows across all business fun... |
 
-## Scripts (154)
+## Scripts (157)
 
 | Script | Purpose | Status |
 |---|---|---|
@@ -584,6 +585,7 @@
 | generate_memory_map.py | Memory Map Generator , TF-IDF + cosine index over the brain's life-memories. WHY THIS EXISTS The con... | wired |
 | generate_neural_map.py | generate_neural_map.py , Octopus Connectome Generator Builds a deep neural connectivity map inspired... | wired |
 | github_trending_digest.py | GitHub Trending Daily Curation , feeds the brain. Pulls top trending from 3 sources (GH/HN/PH), clas... | wired |
+| gpu_model_server.py | gpu_model_server.py: an on-demand, capped GPU model server for mechanical-tier work. | wired |
 | grafo-gate.py | PreToolUse Bash hook: the forcing function for graph-before-grep. | wired |
 | grafo-ledger-check.py | Stop hook , the graph-before-grep teeth (turn-scoped). | wired |
 | grafo-turn-reset.py | UserPromptSubmit hook , reset the per-turn graph ledger. | wired |
@@ -638,8 +640,10 @@
 | replay_harness.py | replay_harness.py: replay real tool calls and Stop turns through the gates (v10 FR-01, AC-03, AC-04)... | wired |
 | repo_watch.py | repo_watch.py , daily monitor for high-value GitHub repos. | wired |
 | requa.py | Base_Update_Verifier helper for `/requa <pr>` (spec v10, AC-12). | wired |
+| review_replay.py | review_replay.py: the replay that qualifies an external reviewer (v11 phase 4). | wired |
 | runtime_census.py | runtime_census.py: measure a harness before the brain calls it supported. | wired |
 | scan-external-refs | scan-external-refs , Scan reference repos for new skills, agents, and patterns | orphan |
+| secret_handoff.py | secret_handoff.py: hand credentials to end users without anyone in the middle reading them. The valu... | wired |
 | secrets-grep-guard.py | secrets-grep-guard.py , PreToolUse:Bash hook: deny raw reads of secret-bearing files. | wired |
 | session-isolation-hook.py | session-isolation-hook.py , SessionStart hook: isolation by DEFAULT. | wired |
 | skill-cost-profiler.py | skill-cost-profiler.py , observability surface 2. Reads the native Claude Code session JSONL logs th... | wired |
@@ -660,7 +664,7 @@
 | wa-soporte.sh | Sends a WhatsApp through the SUPPORT channel, never through the operator's personal number. | wired |
 | watchdog.py | watchdog.py , observability surface 4 anomaly detector. Reads the JSONL trace files written by trace... | wired |
 
-## Rules (109)
+## Rules (111)
 
 ### ARCHITECTURE
 
@@ -677,6 +681,7 @@
 - ARCHITECTURE.layers
 - ARCHITECTURE.octo-dash
 - ARCHITECTURE.octopus-architecture
+- ARCHITECTURE.reviewer-qualification
 - ARCHITECTURE.runtime-census
 - ARCHITECTURE.runtime-census-evidence
 - ARCHITECTURE.runtime-census-gates
@@ -748,6 +753,7 @@
 - FLOW.qa-receipt
 - FLOW.receipt-ledger
 - FLOW.requa-base-update
+- FLOW.review-replay
 - FLOW.root-goal-anchor
 - FLOW.self-verdict-live-source
 - FLOW.sent-message-ledger

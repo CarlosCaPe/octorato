@@ -1,0 +1,41 @@
+# Model servers (spec docs/specs/202612030652-gpu-model-server).
+#
+# A model server is NOT a runtime: it loads no brain, fires no hooks and owns no
+# gates, so it never appears in registry/runtimes.yaml. A runtime that already
+# loads the brain calls it over HTTP for mechanical-tier text work.
+#
+# This file is tracked and public: it holds NO account data. Profile, region,
+# image id, instance profile and subnet live only in the gitignored overlay
+# company/config/model-servers.json, keyed by server name:
+#   {"ollama-gpu": {"profile": "...", "region": "...", "image_id": "ami-...",
+#                   "instance_profile": "...", "subnet_id": "subnet-..."}}
+# subnet_id is optional; any other overlay key is ignored with a warning.
+#
+# Tool: scripts/gpu_model_server.py (plan | up | status | tunnel | down, dry-run
+# unless --execute; --selftest).
+
+schema: 1
+
+servers:
+  ollama-gpu:
+    engine: ollama
+    model: qwen3-coder:30b
+    instance_type: g6.xlarge
+    # Guest-side self-shutdown delay; the tool refuses anything above 55.
+    max_minutes: 50
+    root_gb: 100
+    # The measured cold load was 570 s; the Ollama default (5 min) killed the
+    # first request, so the load timeout sits well above it.
+    load_timeout: 20m
+    keep_alive: 30m
+    model_port: 11434
+    # Not 11434: a local Ollama already listens there (end-to-end run, measurement.md).
+    local_port: 18434
+    tier: mechanical
+    # source: docs/specs/202612030652-gpu-model-server/measurement.md (run 3)
+    measured:
+      date: 2026-12-03
+      gpu: NVIDIA L4, 23034 MiB
+      tok_s: 49.33
+      cold_load_s: 570
+      tool_calls: 2 of 2 runs
