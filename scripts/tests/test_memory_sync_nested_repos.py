@@ -68,5 +68,33 @@ class NestedRepoStaging(unittest.TestCase):
         self.assertTrue(memory_sync.stage_store(self.repo))
 
 
+    def test_ignored_nested_repo_does_not_break_staging(self):
+        # An exclude naming an ignored path makes `git add` exit 1.
+        self._worktree_with_loose_file()
+        (self.repo / ".gitignore").write_text(".claude/worktrees/\n")
+        self.assertTrue(memory_sync.stage_store(self.repo))
+        staged = sh(self.repo, "diff", "--cached", "--name-only").splitlines()
+        self.assertEqual(staged, [".gitignore"])
+
+    def test_glob_named_nested_repo_hides_no_sibling(self):
+        nested = self.repo / "a*"
+        nested.mkdir()
+        sh(nested, "init", "-q")
+        (self.repo / "abc").mkdir()
+        (self.repo / "abc" / "note.md").write_text("n")
+        self.assertTrue(memory_sync.stage_store(self.repo))
+        staged = sh(self.repo, "diff", "--cached", "--name-only").splitlines()
+        self.assertEqual(staged, ["abc/note.md"])
+
+    def test_tracked_gitlink_is_untracked_files_kept(self):
+        wt = self._worktree_with_loose_file()
+        sh(self.repo, "add", "-A")  # the old behaviour records the gitlink
+        sh(self.repo, "commit", "-q", "-m", "old sync")
+        self.assertIn("160000", sh(self.repo, "ls-files", "-s"))
+        self.assertTrue(memory_sync.stage_store(self.repo))
+        sh(self.repo, "commit", "-q", "-m", "fix")
+        self.assertNotIn("160000", sh(self.repo, "ls-files", "-s"))
+        self.assertTrue((wt / "loose.html").exists())
+
 if __name__ == "__main__":
     unittest.main()

@@ -210,12 +210,25 @@ def nested_repos(repo: Path):
 
 def stage_store(repo: Path):
     """Stage every change in the store except nested repos. Returns True when
-    something is staged, so the caller never runs an empty commit."""
+    something is staged, so the caller never runs an empty commit.
+
+    A nested repo an earlier `add -A` already recorded as a gitlink is
+    untracked first (its files stay on disk). One the store's .gitignore
+    already covers needs no exclude: git refuses an exclude pathspec that
+    names an ignored path, and `add -A` skips it anyway. The rest are
+    excluded literally, so a name like `a*` cannot hide real memory."""
     nested = nested_repos(repo)
+    excludes = []
     for path in nested:
         print(f"  skipped nested repo (not memory): {path}")
-    # nested repo's own index, never the parent's
-    git(repo, "add", "-A", "--", ".", *[f":(exclude){p}" for p in nested])
+        if git(repo, "ls-files", "-s", "--", f":(literal){path}", check=False).startswith("160000"):
+            git(repo, "rm", "--cached", "-q", "--", f":(literal){path}")
+            print(f"  untracked its gitlink: {path}")
+        ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "--", path],
+                                 capture_output=True).returncode == 0
+        if not ignored:
+            excludes.append(f":(exclude,literal){path}")
+    git(repo, "add", "-A", "--", ".", *excludes)
     return bool(git(repo, "diff", "--cached", "--name-only", check=False))
 
 
