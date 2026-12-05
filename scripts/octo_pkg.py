@@ -265,6 +265,10 @@ def signer_line_keytype(line: str) -> str | None:
     cur: list[str] = []
     in_quote = False
     for ch in line.strip():
+        if ch == "\\":
+            # ssh-keygen honours \" inside a quoted option; rather than mirror its
+            # escape rules, a backslash before the key type makes the line unreadable
+            return None
         if ch == '"':
             in_quote = not in_quote
             cur.append(ch)
@@ -282,6 +286,43 @@ def signer_line_keytype(line: str) -> str | None:
     if cur and toks and _KEYTYPE_TOKEN.match("".join(cur)):
         return "".join(cur)
     return None
+
+
+def signature_key_type(sig_path: Path) -> str | None:
+    """The type of the public key embedded in an SSHSIG signature, or None.
+
+    This is the key that actually made the signature, read from the signature
+    file and not from any allowed-signers line, so no disagreement between this
+    module's line reader and ssh-keygen's can change it. Layout (OpenSSH
+    PROTOCOL.sshsig): armored base64 of "SSHSIG" || uint32 version || string
+    publickey || ...; the publickey blob starts with string keytype.
+    """
+    import base64
+    try:
+        text = sig_path.read_text(encoding="ascii")
+    except (OSError, UnicodeDecodeError):
+        return None
+    lines = [ln.strip() for ln in text.splitlines()]
+    try:
+        body = "".join(lines[lines.index("-----BEGIN SSH SIGNATURE-----") + 1:
+                             lines.index("-----END SSH SIGNATURE-----")])
+        raw = base64.b64decode(body, validate=True)
+    except (ValueError, IndexError):
+        return None
+    if raw[:6] != b"SSHSIG" or len(raw) < 18:
+        return None
+    pk_len = int.from_bytes(raw[10:14], "big")
+    blob = raw[14:14 + pk_len]
+    if len(blob) != pk_len or len(blob) < 4:
+        return None
+    t_len = int.from_bytes(blob[:4], "big")
+    t = blob[4:4 + t_len]
+    if len(t) != t_len:
+        return None
+    try:
+        return t.decode("ascii")
+    except UnicodeDecodeError:
+        return None
 
 
 def signer_line_allowed(line: str) -> bool:
@@ -1205,6 +1246,10 @@ def _verify_signature(brain: Brain, mpath: Path, sig_path: Path) -> str:
     if not principals:
         raise PkgError(f"no allowed-signers file: add {PUBLIC_SIGNERS_REL} "
                        f"or {PRIVATE_SIGNERS_REL}")
+    sig_type = signature_key_type(sig_path)
+    if sig_type not in ALLOWED_SIGNER_KEYTYPES:
+        raise PkgError(f"{sig_path.name} was made with a {sig_type or 'unreadable'} key; "
+                       f"only {', '.join(sorted(ALLOWED_SIGNER_KEYTYPES))} signers are trusted")
     payload = read_bytes(mpath, mpath.name)
     last = ""
     # ssh-keygen gets a copy of each signers file with only the allowed key types,
@@ -4308,6 +4353,15 @@ def selftest(fixture: Path, real: Brain) -> int:
               not dest.exists() and not link.is_symlink())
         rc = main(["--brain", str(brain.root), "install", str(signed)])
         check("the ed25519-signed package installs from that same mixed file", rc == 0)
+        main(["--brain", str(brain.root), "uninstall", name])
+        signers_path.write_text(
+            'octorato-release namespaces="octorato-pkg,a\\" ssh-ed25519 x" '
+            f"{rsa_pub[0]} {rsa_pub[1]}\n", encoding="utf-8")
+        rc = main(["--brain", str(brain.root), "install", str(rsa_src)])
+        check("an RSA key hidden behind an escaped quote in options is refused", rc == 1)
+        check("signature_key_type reads the RSA signer from the .sig itself",
+              signature_key_type(rsa_src / "skill.json.sig") == "ssh-rsa")
+        signers_path.write_text(good_signers, encoding="utf-8")
         main(["--brain", str(brain.root), "uninstall", name])
         signers_path.write_text(f"octorato-rsa-only {rsa_pub[0]} {rsa_pub[1]}\n",
                                 encoding="utf-8")

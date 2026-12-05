@@ -5105,6 +5105,8 @@ class TestSignerKeytype(unittest.TestCase):
         ('p namespaces="x ssh-rsa AAAA', None, False),
         ("p", None, False),
         ("ssh-ed25519 AAAA", None, False),
+        ('p namespaces="octorato-pkg,a\\" ssh-ed25519 x" ssh-rsa AAAA', None, False),
+        ("p ssh-ed25519 AAAA back\\slash comment", "ssh-ed25519", True),
     ]
 
     def test_table(self):
@@ -5387,4 +5389,3 @@ class TestManifestCoverageWiring(unittest.TestCase):
         cp = _sp(["git", "check-ignore", "-q", "--no-index", "packages.lock.json.42.tmp"],
                  cwd=str(BRAIN), capture_output=True)
         self.assertEqual(cp.returncode, 0, "the lockfile's own temp file must stay ignored")
-
