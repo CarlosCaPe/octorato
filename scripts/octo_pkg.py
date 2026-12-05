@@ -32,6 +32,8 @@ Install, for a skill:
      registry/pkg-signers.pub or the gitignored company/config/pkg-signers;
      only ed25519 and ECDSA lines count (ALLOWED_SIGNER_KEYTYPES), so an RSA or
      DSA line is never a principal and never reaches ssh-keygen
+     and the key embedded in skill.json.sig must itself be one of those types
+     (certificate types are not, so a `cert-authority` line verifies nothing)
   5. only then is anything copied: to `skills/vendor/<name>` (gitignored), with
      `skills/<name>` as a symlink to it so the runtime's documented discovery path
      (`~/.claude/skills/<name>/SKILL.md`) loads it, and `skills/<name>` appended to
@@ -187,6 +189,7 @@ private key ever lives in the repo.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import io
 import json
@@ -297,7 +300,6 @@ def signature_key_type(sig_path: Path) -> str | None:
     PROTOCOL.sshsig): armored base64 of "SSHSIG" || uint32 version || string
     publickey || ...; the publickey blob starts with string keytype.
     """
-    import base64
     try:
         text = sig_path.read_text(encoding="ascii")
     except (OSError, UnicodeDecodeError):
@@ -1244,8 +1246,9 @@ def _verify_signature(brain: Brain, mpath: Path, sig_path: Path) -> str:
                        "signature cannot be checked (install OpenSSH >= 8.2)")
     principals = brain.known_principals()
     if not principals:
-        raise PkgError(f"no allowed-signers file: add {PUBLIC_SIGNERS_REL} "
-                       f"or {PRIVATE_SIGNERS_REL}")
+        raise PkgError(f"no allowed-signers line with an allowed key type "
+                       f"({', '.join(sorted(ALLOWED_SIGNER_KEYTYPES))}): add one to "
+                       f"{PUBLIC_SIGNERS_REL} or {PRIVATE_SIGNERS_REL}")
     sig_type = signature_key_type(sig_path)
     if sig_type not in ALLOWED_SIGNER_KEYTYPES:
         raise PkgError(f"{sig_path.name} was made with a {sig_type or 'unreadable'} key; "

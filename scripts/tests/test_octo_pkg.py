@@ -5117,6 +5117,38 @@ class TestSignerKeytype(unittest.TestCase):
                 self.assertEqual(octo_pkg.signer_line_allowed(line), allowed)
 
 
+class TestSignatureKeyTypeLayer(unittest.TestCase):
+    """The .sig key-type check refuses on its own, even if the line filter let an
+    RSA line through: that is the layer that pins the key that actually signed."""
+
+    def test_rsa_signature_refused_with_line_filter_disabled(self):
+        if shutil.which("ssh-keygen") is None:
+            self.skipTest("ssh-keygen not available")
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            key = root / "k"
+            subprocess.run(["ssh-keygen", "-q", "-t", "rsa", "-b", "3072", "-N", "",
+                            "-f", str(key)], check=True)
+            pub = key.with_suffix(".pub").read_text(encoding="utf-8").split()
+            signers = root / octo_pkg.PUBLIC_SIGNERS_REL
+            signers.parent.mkdir(parents=True)
+            signers.write_text(f"octorato-release {pub[0]} {pub[1]}\n", encoding="utf-8")
+            msg = root / "skill.json"
+            msg.write_text("{}\n", encoding="utf-8")
+            subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(key), "-n",
+                            octo_pkg.SIG_NAMESPACE, str(msg)], check=True,
+                           stdin=subprocess.DEVNULL)
+            sig = root / "skill.json.sig"
+            self.assertEqual(octo_pkg.signature_key_type(sig), "ssh-rsa")
+            real = octo_pkg.signer_line_allowed
+            octo_pkg.signer_line_allowed = lambda line: True
+            try:
+                with self.assertRaisesRegex(octo_pkg.PkgError, "made with a ssh-rsa key"):
+                    octo_pkg._verify_signature(octo_pkg.Brain(root), msg, sig)
+            finally:
+                octo_pkg.signer_line_allowed = real
+
+
 if __name__ == "__main__":
     unittest.main()
 
