@@ -15,6 +15,16 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-05]: v12.7.2
+### Fixes
+- fix(octo-pkg): refuse RSA and DSA package signers (#491)
+
+## [2026-12-05]: v12.7.1
+### Fixes
+- fix(memory-sync): never commit nested repos found in the store (#492)
+### Other
+- docs(changelog): backfill v12.7.0 (#490)
+
 ## [2026-12-03]: v12.7.0
 ### Features
 - feat(model-servers): add on-demand GPU model server tool (#489)
