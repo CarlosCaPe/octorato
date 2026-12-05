@@ -255,17 +255,32 @@ def signer_line_keytype(line: str) -> str | None:
     """The key type of one allowed-signers line, or None when it carries none.
 
     Format (ssh-keygen(1) ALLOWED SIGNERS): `principals [options] keytype base64
-    [comment]`. Options can hold quoted spaces (namespaces="a b"), so the line is
-    split with shlex, and the key type is the first token after the principals
-    that has the shape of one. A line shlex cannot split has no type we can trust.
+    [comment]`. Tokenised the way ssh-keygen reads it: whitespace splits, only
+    double quotes group (single quotes and backslashes are plain bytes there), and
+    the scan stops at the first token shaped like a key type, so the free-text
+    comment after the key is never parsed. An unbalanced double quote before the
+    key type means a line we cannot read the way ssh-keygen does: None.
     """
-    try:
-        toks = shlex.split(line, comments=False, posix=True)
-    except ValueError:
+    toks: list[str] = []
+    cur: list[str] = []
+    in_quote = False
+    for ch in line.strip():
+        if ch == '"':
+            in_quote = not in_quote
+            cur.append(ch)
+        elif ch in " \t\r" and not in_quote:
+            if cur:
+                tok = "".join(cur)
+                cur = []
+                if toks and _KEYTYPE_TOKEN.match(tok):
+                    return tok
+                toks.append(tok)
+        else:
+            cur.append(ch)
+    if in_quote:
         return None
-    for tok in toks[1:]:
-        if _KEYTYPE_TOKEN.match(tok):
-            return tok
+    if cur and toks and _KEYTYPE_TOKEN.match("".join(cur)):
+        return "".join(cur)
     return None
 
 
@@ -1202,7 +1217,9 @@ def _verify_signature(brain: Brain, mpath: Path, sig_path: Path) -> str:
                     if ln.strip() and not ln.strip().startswith("#")
                     and signer_line_allowed(ln.strip())]
             out = Path(td) / f"signers-{i}"
-            out.write_text("\n".join(keep) + "\n", encoding="utf-8")
+            # bytes, so the copy ends in LF on every OS (write_text turns \n into
+            # CRLF on Windows)
+            out.write_bytes(("\n".join(keep) + "\n").encode("utf-8"))
             filtered[f] = out
         for principal, signers_file in principals.items():
             cp = _run(["ssh-keygen", "-Y", "verify", "-f", str(filtered[signers_file]),
@@ -4289,6 +4306,9 @@ def selftest(fixture: Path, real: Brain) -> int:
         check("package signed by an RSA key listed beside the ed25519 one exits 1", rc == 1)
         check("the RSA-signed package copied nothing",
               not dest.exists() and not link.is_symlink())
+        rc = main(["--brain", str(brain.root), "install", str(signed)])
+        check("the ed25519-signed package installs from that same mixed file", rc == 0)
+        main(["--brain", str(brain.root), "uninstall", name])
         signers_path.write_text(f"octorato-rsa-only {rsa_pub[0]} {rsa_pub[1]}\n",
                                 encoding="utf-8")
         check("a principal backed only by RSA is not a known principal",

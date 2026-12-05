@@ -5087,6 +5087,34 @@ class TestNoChildWaitsForAHuman(SandboxCase):
         self.assertFalse(dest.exists(), "a 401 must not leave a checkout behind")
 
 
+class TestSignerKeytype(unittest.TestCase):
+    """allowed-signers lines read the way ssh-keygen reads them: only double quotes
+    group, and the comment after the key is never parsed."""
+
+    CASES = [
+        ("octorato-release ssh-ed25519 AAAA", "ssh-ed25519", True),
+        ("p ssh-ed25519 AAAA carlos's laptop", "ssh-ed25519", True),
+        ('p ssh-ed25519 AAAA an "unbalanced comment', "ssh-ed25519", True),
+        ("p ssh-ed25519 AAAA\r", "ssh-ed25519", True),
+        ('p namespaces="a b",cert-authority ssh-ed25519 AAAA c', "ssh-ed25519", True),
+        ('"a b" ssh-ed25519 AAAA', "ssh-ed25519", True),
+        ('a,b namespaces="octorato-pkg" sk-ssh-ed25519@openssh.com AAAA', "sk-ssh-ed25519@openssh.com", True),
+        ("p ecdsa-sha2-nistp256 AAAA", "ecdsa-sha2-nistp256", True),
+        ("p ssh-rsa AAAA", "ssh-rsa", False),
+        ("p ssh-dss AAAA", "ssh-dss", False),
+        ('p namespaces="x ssh-rsa AAAA', None, False),
+        ("p", None, False),
+        ("ssh-ed25519 AAAA", None, False),
+    ]
+
+    def test_table(self):
+        for line, keytype, allowed in self.CASES:
+            with self.subTest(line=line):
+                got = octo_pkg.signer_line_keytype(line)
+                self.assertEqual(got, keytype)
+                self.assertEqual(octo_pkg.signer_line_allowed(line), allowed)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -5359,3 +5387,4 @@ class TestManifestCoverageWiring(unittest.TestCase):
         cp = _sp(["git", "check-ignore", "-q", "--no-index", "packages.lock.json.42.tmp"],
                  cwd=str(BRAIN), capture_output=True)
         self.assertEqual(cp.returncode, 0, "the lockfile's own temp file must stay ignored")
+
