@@ -59,3 +59,16 @@ tunnel (local_port 11434): "listen tcp 127.0.0.1:11434: bind: address already in
 
 The boot script reached READY in one pass. The tool's tunnel failed because a local Ollama already held 11434 and the session plugin still exited 0; the measurement used a manual tunnel on 18434. That defect is AC-24.
 
+
+## nemotron-gpu run (2026-12-05)
+
+Same tool, server `nemotron-gpu` (model `nemotron-3-nano:30b`, g6.xlarge). Probes over the tunnel on 18434: three `/api/chat` calls with a `run_shell` tool, one 200-token generation, then `/api/ps`.
+
+```
+launched 10:53:41Z; status READY at 11:28:30Z; terminate issued 11:29:33Z (35.9 min, about 0.48 USD at 0.8048 USD/h); terminated 11:36:17Z, 0 volumes
+chat tool_calls x3: run_shell {"cmd": "cat a.txt"} each; 28 tokens at 8.61, 54.32, 56.14 tok/s
+generate: 200 tokens, 47.31 tok/s
+api/ps: size 20.9 GiB, size_vram 20.6 GiB, context_length 4096
+```
+
+`cold_ready_s` (launch to READY: boot, install, pull, load) is not the same metric as `cold_load_s` (model load only).
