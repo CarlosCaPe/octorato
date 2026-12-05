@@ -39,3 +39,23 @@ servers:
       tok_s: 49.33
       cold_load_s: 570
       tool_calls: 2 of 2 runs
+
+  nemotron-gpu:
+    engine: ollama
+    model: nemotron-3-nano:30b
+    instance_type: g6.xlarge
+    max_minutes: 50
+    root_gb: 100
+    load_timeout: 20m
+    keep_alive: 30m
+    model_port: 11434
+    local_port: 18434
+    tier: mechanical
+    # source: docs/specs/202612030652-gpu-model-server/measurement.md (nemotron-gpu run)
+    # cold_ready_s is launch to READY; cold_load_s above is model load only.
+    measured:
+      date: 2026-12-05
+      gpu: NVIDIA L4, 20.6 of 20.9 GiB in VRAM at 4096 ctx
+      tok_s: 47.31
+      cold_ready_s: 2090
+      tool_calls: 3 of 3 runs
