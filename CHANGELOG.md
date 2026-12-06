@@ -15,6 +15,12 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-05]: v12.8.0
+### Features
+- feat(model-servers): add measured nemotron-gpu server (#494)
+### Other
+- docs(changelog): backfill v12.7.2 (#493)
+
 ## [2026-12-05]: v12.7.2
 ### Fixes
 - fix(octo-pkg): refuse RSA and DSA package signers (#491)
