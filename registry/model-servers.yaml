@@ -59,3 +59,16 @@ servers:
       tok_s: 47.31
       cold_ready_s: 2090
       tool_calls: 3 of 3 runs
+
+  qwen4-gpu:
+    engine: ollama
+    model: qwen4:35b-a3b
+    # 36 GB model on a 22.4 GiB L4: g6.2xlarge for its 32 GiB RAM (g6.xlarge has 16).
+    instance_type: g6.2xlarge
+    max_minutes: 50
+    root_gb: 150
+    load_timeout: 20m
+    keep_alive: 30m
+    model_port: 11434
+    local_port: 18434
+    tier: mechanical
