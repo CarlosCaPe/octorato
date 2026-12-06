@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "https://vt.tiktok.com/ZSs7FJ4Yt video-lesson-ok"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "message": {"role": "user", "content": "<command-message>next</command-message>\n<command-name>/next</command-name>\n<command-args></command-args>"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Status."}]}}

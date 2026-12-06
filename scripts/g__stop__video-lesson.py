@@ -16,10 +16,13 @@ WHAT FIRES (all required)
      shows up in a tool result, a skill expansion (isMeta), a task
      notification or a system reminder is not his prompt and never counts.
   2. No store in the same turn: no Write, Edit or MultiEdit whose file_path is
-     a memory or knowledge path (`store_path`) and whose written text holds
-     the video id or URL, and no Bash heredoc/append/tee whose command names
-     such a path and holds the id or URL. A store in an EARLIER turn does not
-     count: the walk stops at the operator's prompt.
+     a memory or knowledge path (`store_path`, anchored at a home directory)
+     and whose written text holds the video id or URL, and no Bash command
+     whose stdout redirect or tee target is such a path and which holds the id
+     or URL. A call whose tool_result is an error stores nothing. A store in an
+     EARLIER turn does not count: the walk stops at the turn's first user
+     entry, and a turn opened by a bare slash command, an image or a wrapper
+     message holds no video.
   3. No explicit decision: the final reply carries no line
      `video-lesson: none: <reason>`.
 
@@ -55,32 +58,37 @@ _KEYS = {
     "video_url": [
         r"(?:https?://)?(?:vm|vt)\.tiktok\.com/([A-Za-z0-9_-]+)",
         r"(?:https?://)?(?:www\.|m\.)?tiktok\.com/@[\w.-]+/(?:video|photo)/(\d+)",
+        r"(?:https?://)?(?:www\.|m\.)?tiktok\.com/t/([A-Za-z0-9_-]+)",
         r"(?:https?://)?(?:www\.|m\.)?youtube\.com/shorts/([A-Za-z0-9_-]{6,})",
+        r"(?:https?://)?(?:www\.|m\.)?youtube\.com/watch\?(?:[^\s#]*&)?v=([A-Za-z0-9_-]{6,})",
         r"(?:https?://)?youtu\.be/([A-Za-z0-9_-]{6,})",
         r"(?:https?://)?(?:www\.)?instagram\.com/(?:[\w.]+/)?reels?/([A-Za-z0-9_-]+)",
         r"(?:https?://)?(?:www\.|m\.|web\.)?facebook\.com/reel/(\d+)",
         r"(?:https?://)?(?:www\.)?(?:x|twitter)\.com/\w+/status/(\d+)/video",
     ],
     "store_path": [
-        r"\.claude/projects/[^/\s'\"]+/memory/[^/\s'\"]+\.md",
-        r"\.claude/memory/[^/\s'\"]+\.md",
-        r"\.claude/knowledge/[^\s'\"]+",
+        r"^(?:~|\$HOME|\$\{HOME\}|/home/[^/]+|/Users/[^/]+)/\.claude/projects/[^/]+/memory/[^/]+\.md$",
+        r"^(?:~|\$HOME|\$\{HOME\}|/home/[^/]+|/Users/[^/]+)/(?:[^/]+/)*github/[^/]+/\.claude/memory/[^/]+\.md$",
+        r"^(?:~|\$HOME|\$\{HOME\}|/home/[^/]+|/Users/[^/]+)/\.claude/knowledge/\S+$",
     ],
 }
 
-# Text a user entry carries that the operator did not type (output of his `!`
-# shell commands included). `<command-args>` and `<bash-input>` are
-# deliberately NOT here: their content is his.
-_NOT_OPERATOR = re.compile(
-    r"<(system-reminder|task-notification|local-command-stdout|local-command-stderr"
-    r"|bash-stdout|bash-stderr|command-name|command-message)>.*?</\1>",
-    re.DOTALL,
-)
-_ARGS_TAG = re.compile(r"</?command-args>")
+# A user entry wraps text the operator did not type in tagged blocks (system
+# reminders, task notifications, teammate messages, command output, and tags
+# not invented yet). Allow-list: every tagged block is dropped except the ones
+# whose content he typed or pasted: slash-command arguments, a `!` command and
+# a collapsed paste. A closed deny-list would read an unknown wrapper as his.
+_TAGGED = re.compile(r"<([A-Za-z][\w-]*)(?:\s[^<>]*)?>(.*?)</\1\s*>", re.DOTALL)
+_OPERATOR_TAGS = {"command-args", "bash-input", "pasted_content"}
+_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
+_COMMAND_NAME = re.compile(r"<command-name>", re.IGNORECASE)
 # The explicit "nothing worth storing" decision, one line of the final reply.
 _NONE_LINE = re.compile(r"^[\s>*_`-]*video-lesson:\s*none:\s*\S", re.IGNORECASE | re.MULTILINE)
-# A Bash command that writes text into a file.
-_BASH_WRITE = re.compile(r"<<|>>|>\s*\S|\btee\b")
+# The file a Bash command writes into: a stdout redirect (`>`, `>>`, `1>`,
+# `&>`) or a `tee` argument. A stderr redirect (`2>`) and /dev/null are not
+# writes of the lesson, and a path that is only READ (grep, cat) is no target.
+_BASH_REDIRECT = re.compile(r"(?:^|[^0-9>])(?:[1&])?>{1,2}\|?\s*(['\"]?)([^\s'\";|&<>()]+)\1")
+_BASH_TEE = re.compile(r"\btee\b((?:\s+-{1,2}[\w-]+)*)((?:\s+(['\"]?)[^\s'\";|&<>()]+\3)+)")
 _WRITE_TOOLS = {"Write", "Edit", "MultiEdit"}
 
 
@@ -131,10 +139,7 @@ def _tail_lines(path: str, max_bytes: int = 1048576) -> list:
         return fh.read().decode("utf-8", errors="replace").splitlines()
 
 
-def _user_text(entry: dict) -> str:
-    """The operator-typed text of a user entry: text blocks only (a tool_result
-    is never his), minus reminders, notifications and the slash-command name,
-    with the slash-command ARGUMENTS kept."""
+def _raw_text(entry: dict) -> str:
     content = (entry.get("message") or {}).get("content")
     parts = []
     if isinstance(content, str):
@@ -143,8 +148,30 @@ def _user_text(entry: dict) -> str:
         for block in content:
             if isinstance(block, dict) and block.get("type") == "text":
                 parts.append(block.get("text", ""))
-    text = _NOT_OPERATOR.sub(" ", "\n".join(parts))
-    return _ARGS_TAG.sub(" ", text).strip()
+    return "\n".join(parts)
+
+
+def _user_text(entry: dict) -> str:
+    """The operator-typed text of a user entry: text blocks only (a tool_result
+    is never his), every tagged block dropped except _OPERATOR_TAGS, whose
+    content is kept."""
+    def keep(m):
+        return " " + m.group(2) + " " if m.group(1) in _OPERATOR_TAGS else " "
+    return _TAGGED.sub(keep, _raw_text(entry)).strip()
+
+
+def _is_boundary(entry: dict) -> bool:
+    """Does this user entry open a new turn? It does when it carries anything
+    besides system reminders: text (his or a wrapper's), an image, or a
+    slash-command tag even with empty arguments. A reminder-only entry does not."""
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, list) and any(
+            isinstance(b, dict) and b.get("type") == "image" for b in content):
+        return True
+    raw = _raw_text(entry)
+    if _COMMAND_NAME.search(raw):
+        return True
+    return bool(_REMINDER.sub(" ", raw).strip())
 
 
 def _is_tool_result(entry: dict) -> bool:
@@ -154,11 +181,14 @@ def _is_tool_result(entry: dict) -> bool:
 
 
 def collect_turn(lines: list):
-    """(prompt, assistant_entries) of the current turn. The prompt is the most
-    recent user entry the operator typed; tool results, skill expansions
+    """(prompt, entries) of the current turn. The walk stops at the most recent
+    user entry that opens a turn (_is_boundary); tool results, skill expansions
     (isMeta), compaction summaries and reminder-only entries are skipped, so a
-    slash command's own entry (with its <command-args>) is found. None when no
-    prompt is in the tail."""
+    slash command's own entry (with its <command-args>) is found. The prompt is
+    that entry's operator text, possibly empty (a bare `/next`, an image, a
+    teammate message): then this turn holds no video, and the walk never falls
+    back to an older prompt. `entries` holds the assistant entries and tool
+    results of the turn, in order. None when no boundary is in the tail."""
     entries = []
     for line in reversed(lines):
         try:
@@ -169,15 +199,17 @@ def collect_turn(lines: list):
         if kind == "assistant":
             entries.append(entry)
             continue
-        if kind != "user" or _is_tool_result(entry):
+        if kind != "user":
+            continue
+        if _is_tool_result(entry):
+            entries.append(entry)
             continue
         if entry.get("isMeta") or entry.get("isCompactSummary") \
                 or entry.get("isVisibleInTranscriptOnly"):
             continue
-        text = _user_text(entry)
-        if text:
+        if _is_boundary(entry):
             entries.reverse()
-            return text, entries
+            return _user_text(entry), entries
     return None, []
 
 
@@ -198,10 +230,42 @@ def _names(text: str, vid: str, url: str) -> bool:
     return bool(text) and (vid in text or url in text)
 
 
-def stored_ids(entries: list, videos: list, store_rx: list) -> set:
-    """Ids a store tool call of this turn wrote into a memory/knowledge path."""
-    done = set()
+def _is_store_path(path: str, store_rx: list) -> bool:
+    path = path.strip().strip("'\"")
+    return bool(path) and path != "/dev/null" and any(rx.search(path) for rx in store_rx)
+
+
+def bash_targets(command: str) -> list:
+    """Files a Bash command writes to: stdout redirect targets and tee args."""
+    targets = [m.group(2) for m in _BASH_REDIRECT.finditer(command)]
+    for m in _BASH_TEE.finditer(command):
+        targets.extend(t.strip("'\"") for t in m.group(2).split())
+    return targets
+
+
+def _ok_results(entries: list) -> set:
+    """tool_use ids whose tool_result came back without is_error."""
+    ok = set()
     for entry in entries:
+        content = (entry.get("message") or {}).get("content")
+        if entry.get("type") != "user" or not isinstance(content, list):
+            continue
+        for b in content:
+            if isinstance(b, dict) and b.get("type") == "tool_result" \
+                    and not b.get("is_error"):
+                ok.add(b.get("tool_use_id"))
+    return ok
+
+
+def stored_ids(entries: list, videos: list, store_rx: list) -> set:
+    """Ids a store tool call of this turn wrote into a memory/knowledge path.
+    The call counts only when its tool_result is present and not an error, so a
+    denied or failed write stores nothing."""
+    done = set()
+    ok = _ok_results(entries)
+    for entry in entries:
+        if entry.get("type") != "assistant":
+            continue
         content = (entry.get("message") or {}).get("content") or []
         if not isinstance(content, list):
             continue
@@ -210,11 +274,10 @@ def stored_ids(entries: list, videos: list, store_rx: list) -> set:
                 continue
             name = str(block.get("name", ""))
             inp = block.get("input") or {}
-            if not isinstance(inp, dict):
+            if not isinstance(inp, dict) or block.get("id") not in ok:
                 continue
             if name in _WRITE_TOOLS:
-                path = str(inp.get("file_path", ""))
-                if not any(rx.search(path) for rx in store_rx):
+                if not _is_store_path(str(inp.get("file_path", "")), store_rx):
                     continue
                 written = [str(inp.get("content", "")), str(inp.get("new_string", ""))]
                 for ed in inp.get("edits") or []:
@@ -223,7 +286,7 @@ def stored_ids(entries: list, videos: list, store_rx: list) -> set:
                 body = "\n".join(written)
             elif name == "Bash":
                 body = str(inp.get("command", ""))
-                if not _BASH_WRITE.search(body) or not any(rx.search(body) for rx in store_rx):
+                if not any(_is_store_path(t, store_rx) for t in bash_targets(body)):
                     continue
             else:
                 continue
@@ -236,6 +299,8 @@ def stored_ids(entries: list, videos: list, store_rx: list) -> set:
 def final_reply(entries: list) -> str:
     """Text of the last assistant entry of the turn that has text."""
     for entry in reversed(entries):
+        if entry.get("type") != "assistant":
+            continue
         content = (entry.get("message") or {}).get("content") or []
         if isinstance(content, str):
             if content.strip():

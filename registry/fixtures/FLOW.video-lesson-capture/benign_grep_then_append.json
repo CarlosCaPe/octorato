@@ -1,0 +1,5 @@
+{
+  "transcript_path": "benign_grep_then_append_transcript.jsonl",
+  "stop_hook_active": false,
+  "hook_event_name": "Stop"
+}

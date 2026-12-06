@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "Fix the lint errors."}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Fixed."}]}}
+{"type": "user", "message": {"role": "user", "content": "<teammate-message teammate_id=\"r1\">Found it in https://vt.tiktok.com/ZZq9 see transcript</teammate-message>"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Noted."}]}}

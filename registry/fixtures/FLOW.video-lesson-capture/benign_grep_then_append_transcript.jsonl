@@ -1,0 +1,6 @@
+{"type": "user", "message": {"role": "user", "content": "check this https://vt.tiktok.com/ZSs7FJ4Yt did we already cover it?"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "grep -rln ZSs7FJ4Yt ~/.claude/projects/*/memory/*.md 2>/dev/null"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": ""}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "echo '- ZSs7FJ4Yt: idea X' >> ~/.claude/knowledge/video-lessons.md 2>/dev/null"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": ""}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Not covered before. The idea is X."}]}}

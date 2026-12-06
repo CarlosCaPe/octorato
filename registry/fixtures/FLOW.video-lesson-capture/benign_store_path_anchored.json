@@ -1,0 +1,5 @@
+{
+  "transcript_path": "benign_store_path_anchored_transcript.jsonl",
+  "stop_hook_active": false,
+  "hook_event_name": "Stop"
+}

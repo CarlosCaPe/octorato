@@ -1,0 +1,5 @@
+{"type": "user", "message": {"role": "user", "content": "https://youtube.com/shorts/AbCdEf12345"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Just a meme.\nvideo-lesson: none: joke video, no lesson"}]}}
+{"type": "user", "message": {"role": "user", "content": "<command-message>next</command-message>\n<command-name>/next</command-name>\n<command-args></command-args>"}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "Plain-language status of the work..."}]}, "isMeta": true}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Status: nothing pending."}]}}

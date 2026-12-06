@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "https://vt.tiktok.com/ZSs7FJ4Yt"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": "/tmp/x/.claude/knowledge/junk", "content": "ZSs7FJ4Yt"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "w1", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}}

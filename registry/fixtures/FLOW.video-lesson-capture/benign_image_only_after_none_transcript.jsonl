@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "https://youtube.com/shorts/AbCdEf12345"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Just a meme.\nvideo-lesson: none: joke video, no lesson"}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "That screenshot shows a login page."}]}}
