@@ -1,0 +1,33 @@
+# Video-lesson config (rule FLOW.video-lesson-capture).
+#
+# Read by scripts/g__stop__video-lesson.py. When the operator's own prompt for
+# the turn (slash-command arguments included) carries a short-video URL, the
+# turn may not end until it stored a lesson that names the video, or the final
+# reply says `video-lesson: none: <reason>`. Hatch: `video-lesson-ok` in the
+# operator's own prompt.
+#
+# Format: a two-level subset of YAML, `key:` then `  - item`, parsed by the
+# gate itself with no third-party module (same as registry/no-menu-question.yaml).
+# Items are Python `re` patterns, matched case-insensitively; an invalid one is
+# skipped. A key with no items keeps the gate's built-in default for that key.
+
+# Short-video URLs. Group 1 of each pattern is the video id: the path token
+# that names the video (vt.tiktok.com/ZSs7FJ4Yt -> ZSs7FJ4Yt). The scheme is
+# optional because a pasted link sometimes loses it.
+video_url:
+  - (?:https?://)?(?:vm|vt)\.tiktok\.com/([A-Za-z0-9_-]+)
+  - (?:https?://)?(?:www\.|m\.)?tiktok\.com/@[\w.-]+/(?:video|photo)/(\d+)
+  - (?:https?://)?(?:www\.|m\.)?tiktok\.com/t/([A-Za-z0-9_-]+)
+  - (?:https?://)?(?:www\.|m\.)?youtube\.com/shorts/([A-Za-z0-9_-]{6,})
+  - (?:https?://)?youtu\.be/([A-Za-z0-9_-]{6,})
+  - (?:https?://)?(?:www\.)?instagram\.com/(?:[\w.]+/)?reels?/([A-Za-z0-9_-]+)
+  - (?:https?://)?(?:www\.|m\.|web\.)?facebook\.com/reel/(\d+)
+  - (?:https?://)?(?:www\.)?(?:x|twitter)\.com/\w+/status/(\d+)/video
+
+# Where a stored lesson counts: the harness memory dir, an arm's sealed memory
+# dir, and the brain's knowledge tree. Searched in a Write/Edit file_path and in
+# the command of a Bash heredoc or append.
+store_path:
+  - \.claude/projects/[^/\s'"]+/memory/[^/\s'"]+\.md
+  - \.claude/memory/[^/\s'"]+\.md
+  - \.claude/knowledge/[^\s'"]+

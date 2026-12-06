@@ -35,6 +35,7 @@
     {"gate": "claim-verify-stop.py", "code": "total-coverage", "pattern": "asserted TOTAL coverage"},
     {"gate": "claim-verify-stop.py", "code": "unverified-claim", "pattern": "claimed verified/done"},
     {"gate": "g__stop__defer-today.py", "code": "defer", "pattern": "HOY-NO-MAÑANA"},
+    {"gate": "g__stop__video-lesson.py", "code": "video-lesson", "pattern": "VIDEO-LESSON"},
     {"gate": "g__stop__no-menu-question.py", "code": "menu-question", "pattern": "SIN-MENÚ"},
     {"gate": "g__stop__diagram-first.py", "code": "diagram-first", "pattern": "DIAGRAM-FIRST"},
     {"gate": "grafo-ledger-check.py", "code": "graph-before-grep", "pattern": "graph-before-grep"},

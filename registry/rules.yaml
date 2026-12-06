@@ -180,6 +180,31 @@ rules:
     locator: scripts/g__stop__defer-today.py --selftest registry/fixtures/FLOW.do-it-today
     expect: 0
   liveness_required: FIRES
+- id: FLOW.video-lesson-capture
+  title: Video lesson capture, a short video the operator sends is a lesson to store
+    in memory or knowledge, or an explicit none decision, before the turn ends
+  category: FLOW
+  source:
+    file: CLAUDE.md
+    anchor: Video lesson capture (a video sent is a lesson to store)
+  strength: GATE
+  gateable: true
+  enforcement: fail-closed
+  firing_mode:
+  - hook
+  mechanism:
+  - kind: Gate
+    canonical_name: g__stop__video-lesson.py
+    firing_event: Stop
+    firing_matcher: '*'
+  proof:
+  - method: IN_HOOKS_JSON
+    locator: Stop|*|g__stop__video-lesson.py
+    expect: present
+  - method: EXIT_CODE
+    locator: scripts/g__stop__video-lesson.py --selftest registry/fixtures/FLOW.video-lesson-capture
+    expect: 0
+  liveness_required: FIRES
 - id: COMMS.no-menu-question
   title: No menu questions — a reply never closes on a choice question the agent
     could decide with /choice; only the irreducible operator step remains, as a step

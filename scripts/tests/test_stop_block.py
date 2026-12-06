@@ -41,6 +41,7 @@ GATES = {
     "g__stop__unsourced-absence.py": "COMMS.unsourced-absence",
     "g__stop__paste-ready-raw.py": "COMMS.paste-ready-raw-message",
     "g__stop__defer-today.py": "FLOW.do-it-today",
+    "g__stop__video-lesson.py": "FLOW.video-lesson-capture",
     "g__stop__no-menu-question.py": "COMMS.no-menu-question",
     "g__stop__diagram-first.py": "COMMS.diagram-first",
     "source-attribution-check.py": "CODE.cite-sources",

@@ -674,6 +674,27 @@ edges:
       in the same commit, or the selftest proves nothing about the change.
       Edge added 2026-11-15 with the rule.
 
+  - id: video-lesson-capture-gate
+    concept: "video-lesson-capture / a short video the operator sends is a lesson stored in memory or knowledge, or an explicit none"
+    appears_in:
+      - CLAUDE.md                                       # anchor "Video lesson capture (a video sent is a lesson to store)"
+      - scripts/g__stop__video-lesson.py                # the Stop gate (the mechanism)
+      - registry/video-lesson.yaml                      # short-video URL patterns + store paths (config-first)
+      - registry/rules.yaml                             # FLOW.video-lesson-capture
+      - registry/fixtures/FLOW.video-lesson-capture     # the liveness proof (violation/benign twins)
+      - registry/friction-signatures.json               # attributes the shown block line
+      - scripts/tests/test_stop_block.py                # pins the one-line split for the gate
+      - hooks.json                                      # the Stop wiring
+      - docs/specs/202612061300-video-lesson-capture    # the spec
+      - skills/social-video-mining/SKILL.md             # how to read a video before storing its lesson
+    kind: appears_in
+    note: >-
+      The gate reads the operator's own prompt (slash-command args included)
+      for a URL matching the config patterns, then looks for a store tool call
+      in the same turn. Add a platform pattern in the YAML and add its fixture
+      twin in the same commit, or the selftest proves nothing about it. Edge
+      added 2026-12-06 with the rule.
+
   - id: no-menu-question-gate
     concept: "no-menu-question / a reply never closes on a choice question the agent could decide with /choice"
     appears_in:
