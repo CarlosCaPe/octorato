@@ -36,8 +36,6 @@ jobs:
         uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1 as of 2026-12-04 (Claude Code 2.1.336)
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Temporary: print the hidden error of the failing review run; remove after reading it.
-          show_full_output: true
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
           prompt: '/code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
