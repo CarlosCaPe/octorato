@@ -15,6 +15,15 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-06]: v12.8.2
+### Other
+- ci(review): temporarily show full output of the review run (#499)
+
+## [2026-12-06]: v12.8.1
+### Other
+- ci(review): pin claude-code-action to the 2026-12-04 v1 commit (#498)
+- docs(changelog): backfill v12.8.0 (#495)
+
 ## [2026-12-05]: v12.8.0
 ### Features
 - feat(model-servers): add measured nemotron-gpu server (#494)
