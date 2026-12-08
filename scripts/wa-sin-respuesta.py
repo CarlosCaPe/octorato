@@ -659,24 +659,39 @@ def motivo_http(e):
     return f"{getattr(e, 'code', '?')} {getattr(e, 'reason', e)} {cuerpo}".strip()[:300]
 
 
-def token_gmail(secretos=None, lector=None):
+# Google's token endpoint answers 500/503 "internal_failure" a few times a day.
+# That is its outage, not a rejected credential, and it clears in seconds; one
+# such blip used to mark the whole watcher DEGRADADO. 5xx is retried after these
+# pauses; 4xx (invalid_grant and the like) is never retried, it needs the operator.
+PAUSAS_TOKEN_S = (2, 8)
+
+
+def token_gmail(secretos=None, lector=None, dormir=None):
     """access_token fresco desde el refresh_token. Nunca lo imprime."""
+    import time
+    dormir = dormir or time.sleep
     cred, keys = credenciales_gmail(secretos, lector)
     inst = keys.get("installed") or keys.get("web") or keys
     datos = urllib.parse.urlencode({
         "client_id": inst["client_id"], "client_secret": inst["client_secret"],
         "refresh_token": cred["refresh_token"], "grant_type": "refresh_token",
     }).encode()
-    try:
-        with urllib.request.urlopen("https://oauth2.googleapis.com/token",
-                                    data=datos, timeout=30) as r:
-            return json.loads(r.read().decode())["access_token"]
-    except urllib.error.HTTPError as e:
-        # Se convierte a RuntimeError A PROPOSITO, con el motivo dentro: quien
-        # llama lo anota en la cobertura y el operador lee "invalid_grant" en
-        # el aviso en vez de un 400 pelado que no le dice que hacer.
-        raise RuntimeError(
-            f"Google rechazo el refresh_token: {motivo_http(e)}") from None
+    intentos = len(PAUSAS_TOKEN_S) + 1
+    for n in range(intentos):
+        try:
+            with urllib.request.urlopen("https://oauth2.googleapis.com/token",
+                                        data=datos, timeout=30) as r:
+                return json.loads(r.read().decode())["access_token"]
+        except urllib.error.HTTPError as e:
+            if 500 <= getattr(e, "code", 0) < 600 and n < intentos - 1:
+                dormir(PAUSAS_TOKEN_S[n])
+                continue
+            # Se convierte a RuntimeError A PROPOSITO, con el motivo dentro: quien
+            # llama lo anota en la cobertura y el operador lee "invalid_grant" en
+            # el aviso en vez de un 400 pelado que no le dice que hacer.
+            tras = f" (tras {n + 1} intentos)" if n else ""
+            raise RuntimeError(
+                f"Google rechazo el refresh_token{tras}: {motivo_http(e)}") from None
 
 
 def gmail_get(ruta, at, **params):
@@ -2097,6 +2112,54 @@ def selftest():
     r = revisa_correo(cfg_correo, ahora, None, cob, "secretsmanager")
     if r != [] or not any("secretos" in c["texto"] and c["falla"] for c in cob):
         fallos.append(f"sin bloque de secretos deberia saltar y avisarlo: {cob}")
+
+    # A Google 5xx on the token endpoint is retried; a 4xx is not.
+    def urlopen_secuencia(codigos):
+        llamadas = []
+
+        def falso(url, data=None, timeout=None):
+            llamadas.append(url)
+            c = codigos[min(len(llamadas), len(codigos)) - 1]
+            if c == 200:
+                return io.BytesIO(b'{"access_token":"at-prueba"}')
+            raise urllib.error.HTTPError(url, c, "x", {},
+                                         io.BytesIO(b'{"error":"internal_failure"}'))
+        return falso, llamadas
+
+    real_urlopen_r = urllib.request.urlopen
+    pausas = []
+    try:
+        casos += 1
+        urllib.request.urlopen, llamadas = urlopen_secuencia([503, 200])
+        try:
+            at = token_gmail(secretos, lector_falso, dormir=pausas.append)
+            if at != "at-prueba" or len(llamadas) != 2 or pausas != [PAUSAS_TOKEN_S[0]]:
+                fallos.append(f"un 503 pasajero no se reintento: {len(llamadas)} {pausas}")
+        except RuntimeError as e:
+            fallos.append(f"un 503 pasajero tumbo el token: {e}")
+
+        casos += 1
+        pausas.clear()
+        urllib.request.urlopen, llamadas = urlopen_secuencia([500, 500, 500, 500])
+        try:
+            token_gmail(secretos, lector_falso, dormir=pausas.append)
+            fallos.append("un 500 persistente deberia reventar y paso")
+        except RuntimeError as e:
+            if len(llamadas) != len(PAUSAS_TOKEN_S) + 1 or "tras" not in str(e) \
+                    or "internal_failure" not in str(e):
+                fallos.append(f"un 500 persistente: {len(llamadas)} llamadas, {e}")
+
+        casos += 1
+        pausas.clear()
+        urllib.request.urlopen, llamadas = urlopen_secuencia([400, 200])
+        try:
+            token_gmail(secretos, lector_falso, dormir=pausas.append)
+            fallos.append("un 400 no deberia reintentarse ni pasar")
+        except RuntimeError:
+            if len(llamadas) != 1 or pausas:
+                fallos.append(f"un 400 se reintento: {len(llamadas)} {pausas}")
+    finally:
+        urllib.request.urlopen = real_urlopen_r
 
     # Google rechaza el refresh_token: el motivo tiene que llegar al aviso.
     casos += 1
