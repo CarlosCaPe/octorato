@@ -2146,7 +2146,7 @@ def selftest():
             fallos.append("un 500 persistente deberia reventar y paso")
         except RuntimeError as e:
             if len(llamadas) != len(PAUSAS_TOKEN_S) + 1 or "tras" not in str(e) \
-                    or "internal_failure" not in str(e):
+                    or "internal_failure" not in str(e) or pausas != list(PAUSAS_TOKEN_S):
                 fallos.append(f"un 500 persistente: {len(llamadas)} llamadas, {e}")
 
         casos += 1
