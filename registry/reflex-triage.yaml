@@ -244,5 +244,5 @@ decisions:
     decided: 2026-12-09
   - slug: feedback_self_verdict_means_check_the_live_source
     decision: demote
-    reason: "the arm-census half is covered by delegate-check and the heartbeat; the QA-protocol half has no gate (g__pretool-agent__panel-block.py checks PANEL- blocks only, never QA-VERDICT / QA-SCOPE / QA-HEAD). Candidate shape: a PreToolUse check on Agent prompts to reviewer types that name a PR and lack the three QA protocol lines"
+    reason: "for the arm-census half, delegate-check and the heartbeat only print the live-source demand on a SELF lean (a reminder, not a census); the QA-protocol half has no gate (g__pretool-agent__panel-block.py checks PANEL- blocks only, never QA-VERDICT / QA-SCOPE / QA-HEAD). Candidate shape: a PreToolUse check on Agent prompts to reviewer types that name a PR and lack the three QA protocol lines"
     decided: 2026-12-09
