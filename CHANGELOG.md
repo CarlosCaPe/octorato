@@ -15,6 +15,12 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-08]: v12.8.3
+### Fixes
+- fix(watcher): retry the Gmail token refresh on Google 5xx (#502)
+### Other
+- docs(changelog): backfill v12.8.2 (#501)
+
 ## [2026-12-06]: v12.8.2
 ### Other
 - ci(review): temporarily show full output of the review run (#499)
