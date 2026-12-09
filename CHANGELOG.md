@@ -15,6 +15,15 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-09]: v12.8.5
+### Fixes
+- fix(tests): group-kill scan skips the harness skill copies in synced and .trash (#505)
+
+## [2026-12-09]: v12.8.4
+### Other
+- chore(registry): triage three recurrent lessons as demote (#504)
+- docs(changelog): backfill v12.8.3 (#503)
+
 ## [2026-12-08]: v12.8.3
 ### Fixes
 - fix(watcher): retry the Gmail token refresh on Google 5xx (#502)
