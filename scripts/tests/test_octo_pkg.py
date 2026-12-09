@@ -4830,7 +4830,10 @@ class TestNoChildWaitsForAHuman(SandboxCase):
             if not root.is_dir():
                 continue
             for path in sorted(root.rglob("*.py")):
-                if path.name == "proc_group.py" or ".git" in path.parts:
+                # skills/synced and skills/.trash are the harness's own copies of
+                # third-party skills (gitignored, not brain code): scanning them
+                # failed every push from a machine that had any.
+                if path.name == "proc_group.py" or {".git", ".trash", "synced"} & set(path.parts):
                     continue
                 if path.resolve() in skip:
                     continue
