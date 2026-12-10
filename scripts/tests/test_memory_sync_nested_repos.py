@@ -76,6 +76,7 @@ class NestedRepoStaging(unittest.TestCase):
         staged = sh(self.repo, "diff", "--cached", "--name-only").splitlines()
         self.assertEqual(staged, [".gitignore"])
 
+    @unittest.skipIf(sys.platform == "win32", "'*' is not a legal Windows filename")
     def test_glob_named_nested_repo_hides_no_sibling(self):
         nested = self.repo / "a*"
         nested.mkdir()
