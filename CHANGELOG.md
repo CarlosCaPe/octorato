@@ -15,6 +15,12 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-14]: v12.8.6
+### Fixes
+- fix(doctor): read the brain memory dir from memory_sync config (#507)
+### Other
+- docs(changelog): backfill v12.8.5 (#506)
+
 ## [2026-12-09]: v12.8.5
 ### Fixes
 - fix(tests): group-kill scan skips the harness skill copies in synced and .trash (#505)
