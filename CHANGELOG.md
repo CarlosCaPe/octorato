@@ -15,6 +15,11 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-24]: v12.8.7
+### Other
+- chore(gitignore): ignore local cc-plugin-buddy state (#509)
+- docs(changelog): backfill v12.8.6 (#508)
+
 ## [2026-12-14]: v12.8.6
 ### Fixes
 - fix(doctor): read the brain memory dir from memory_sync config (#507)
