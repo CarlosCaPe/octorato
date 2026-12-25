@@ -1310,6 +1310,7 @@ def check_corpus_coverage(fix: bool) -> Result:
     # gancho, y exigirlo dejaba 120/122 ficheros como no-indexados (FAIL falso).
     entry_re = re.compile(r"\[(?P<title>[^\]]+)\]\((?P<file>[^)]+)\)")
     brain_mem_dir = _brain_memory_dir()
+    _, mem_problem = _brain_memory_store()
     class_row = next((r for r in rules if r.get("id") == "MEMORY.feedback-directive-corpus"), None)
     hooks = _hooks_index()
 
@@ -1327,7 +1328,15 @@ def check_corpus_coverage(fix: bool) -> Result:
         _in_hooks(p.get("locator", "")) for p in class_proofs)
 
     mem_files = sorted(CLAUDE_DIR.glob("projects/*/memory/feedback_*.md"))
-    if not mem_files:
+    brain_dirs = {d for d in {mf.parent for mf in mem_files} if _same_dir(d, brain_mem_dir)}
+    if not brain_dirs:  # a configured store may sit outside projects/*/memory
+        mem_files += sorted(brain_mem_dir.glob("feedback_*.md"))
+        brain_dirs = {brain_mem_dir}
+    if mem_problem:
+        mem_note = f"memory directives NOT measured: {mem_problem}"
+        brain_cov = brain_total = arm_total = 0
+        brain_uncov, arm_uncov = [], []
+    elif not mem_files:
         mem_note = "memory layer absent on this machine, memory directives skipped"
         brain_cov = brain_total = arm_total = 0
         brain_uncov, arm_uncov = [], []
@@ -1364,8 +1373,8 @@ def check_corpus_coverage(fix: bool) -> Result:
                         idx.add(os.path.basename(m.group("file")))
             indexed_by_dir[d] = idx
         for mf in mem_files:
-            rel = mf.relative_to(CLAUDE_DIR).as_posix()
-            arm_scoped = mf.parent != brain_mem_dir
+            rel = mf.relative_to(CLAUDE_DIR).as_posix() if CLAUDE_DIR in mf.parents else mf.as_posix()
+            arm_scoped = mf.parent not in brain_dirs
             direct = rel in rule_files or mf.name in rule_files
             via_class = class_live and mf.name in indexed_by_dir.get(mf.parent, set())
             covered = direct or via_class
@@ -1406,6 +1415,10 @@ def check_corpus_coverage(fix: bool) -> Result:
            + f"; {arm_total} arm-scoped (separate repo, not brain-gated)"
            + (f" [{len(arm_uncov)} not recall-indexed]" if arm_uncov else ""))
     )
+    if mem_problem:
+        # A corpus gate that cannot find its corpus has measured nothing. Passing
+        # here would wave through every unindexed directive behind one typo.
+        return Result(key, FAIL, ledger, _MEMORY_CONFIG_HINT)
     if uncovered_total:
         return Result(key, FAIL, ledger,
                       "uncovered brain-scoped canon is un-wired prose (RULE #1 rot); "
@@ -2273,20 +2286,73 @@ def check_querymaster_security_detector(fix: bool) -> Result:
 # v7 "nothing ships unverified" (docs/architecture/v7-nothing-ships-unverified.md)
 # ---------------------------------------------------------------------------
 
-def _brain_memory_dir() -> Path:
-    """The central brain memory dir, named the way the harness names project
-    dirs: every non-alphanumeric character of the home path becomes '-'.
-    Recomputing it by hand with strip/replace broke on Windows homes and on
-    dotted POSIX homes (QA on #263), which silently reported the memory layer
-    as absent."""
+def _brain_memory_store() -> tuple:
+    """(dir, problem): the central brain memory dir, and why its config cannot
+    be trusted ("" when it can).
+
+    `brain_memory.path` in company/config/memory.json wins when it is set, and
+    resolves exactly as memory_sync.py resolves it (joined to the brain dir,
+    then `.resolve()`; an absolute path stays absolute, `~` is not expanded).
+    Without it, fall back to the harness naming: every non-alphanumeric
+    character of the home path becomes '-'. Recomputing that by hand with
+    strip/replace broke on Windows homes and on dotted POSIX homes (QA on #263),
+    which silently reported the memory layer as absent.
+
+    A config that is present but unusable is a problem, never a quiet fallback:
+    measuring the wrong folder reads as a green check or as dead decisions."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", str(Path.home()))
-    return CLAUDE_DIR / "projects" / slug / "memory"
+    home_dir = CLAUDE_DIR / "projects" / slug / "memory"
+    name = "company/config/memory.json"
+    cfg = CLAUDE_DIR / "company" / "config" / "memory.json"
+    if not cfg.exists():
+        return home_dir, ""
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return home_dir, f"{name} cannot be read ({type(e).__name__}: {e})"
+    if not isinstance(data, dict):
+        return home_dir, f"{name} is not a JSON object"
+    section = data.get("brain_memory")
+    if not section:
+        return home_dir, ""
+    if not isinstance(section, dict):
+        return home_dir, f"brain_memory in {name} is not a JSON object"
+    configured = section.get("path")
+    if configured is None or (isinstance(configured, str) and not configured.strip()):
+        return home_dir, ""
+    if not isinstance(configured, str):
+        return home_dir, f"brain_memory.path in {name} is not a string"
+    try:
+        store = (CLAUDE_DIR / configured).resolve()
+        is_dir = store.is_dir()
+    except (OSError, ValueError) as e:
+        return home_dir, f"brain_memory.path in {name} is not a usable path ({type(e).__name__}: {e})"
+    if not is_dir:
+        return store, f"brain_memory.path in {name} names a folder that does not exist: {store}"
+    return store, ""
+
+
+_MEMORY_CONFIG_HINT = "fix brain_memory.path in company/config/memory.json, or clone the memory repo to that folder"
+
+
+def _brain_memory_dir() -> Path:
+    return _brain_memory_store()[0]
+
+
+def _same_dir(a: Path, b: Path) -> bool:
+    """True when both name one directory, through symlinks and letter case."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 def _memory_files() -> list:
     """Brain memory only (the central brain-brain), never an arm's memory:
     an arm-brain is sealed client context and its lessons must not surface in
-    a public registry file. Only lessons count (feedback_*, lesson_*); a
+    a public registry file. Which dir is central is the operator's declaration
+    (`brain_memory.path`); the doctor cannot tell a wrong one from its content.
+    Only lessons count (feedback_*, lesson_*); a
     project_*, reference_* or user_* memory is state, not a directive."""
     return sorted(f for f in _brain_memory_dir().glob("*.md")
                   if f.name.startswith(("feedback_", "lesson_")))
@@ -2341,6 +2407,9 @@ def check_incident_fixture_coverage(fix: bool) -> Result:
     prescribes a dead or unproven mechanism is the class that leaked before
     (a gitignored gate datum disabled the gate for 20 days)."""
     key = "incident-fixture-coverage"
+    _, problem = _brain_memory_store()
+    if problem:
+        return Result(key, WARN, f"brain memory not checked: {problem}", _MEMORY_CONFIG_HINT)
     files = _memory_files()
     if not files:
         return Result(key, WARN, "memory layer absent on this machine, skipped",
@@ -2391,6 +2460,9 @@ def check_reflex_triage(fix: bool) -> Result:
     itself as a repeat and names no mechanism prints here until it has a
     decision in registry/reflex-triage.yaml (gate: build it; demote: say why)."""
     key = "reflex-triage"
+    _, problem = _brain_memory_store()
+    if problem:
+        return Result(key, WARN, f"brain memory not checked: {problem}", _MEMORY_CONFIG_HINT)
     files = _memory_files()
     if not files:
         return Result(key, WARN, "memory layer absent on this machine, skipped", "")

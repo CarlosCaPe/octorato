@@ -234,3 +234,15 @@ decisions:
     decision: demote
     reason: "the reply-panel deny already states that each reviewer must end with the full block, but the misdiagnosis that follows is not a tool-call moment; candidate shape: r__subagent-stop__qa-receipt.py logs a reviewer report that ends without the block, and the reply-panel deny names it"
     decided: 2026-11-10
+  - slug: feedback_one_print_package_not_drip
+    decision: demote
+    reason: "deciding that a package for someone to print is complete is judgment over its content; the send gate checks each message, not the sequence. Candidate shape: a PreToolUse count on outward file sends to one recipient inside a turn, asking for a single rebuilt package after the first PDF"
+    decided: 2026-12-09
+  - slug: feedback_relay_the_operators_claim_dont_upgrade_it
+    decision: demote
+    reason: "comparing a draft's relayed claim against the operator's literal words needs to know which sentence is his, which no detector reads today; g__stop__unsourced-attribute.py covers the adjective half only. Candidate shape: a Stop check that finds 'he says / dice que' clauses in a draft and diffs them against the operator's prompt text in the same session"
+    decided: 2026-12-09
+  - slug: feedback_self_verdict_means_check_the_live_source
+    decision: demote
+    reason: "for the arm-census half, delegate-check and the heartbeat only print the live-source demand on a SELF lean (a reminder, not a census); the QA-protocol half has no gate (g__pretool-agent__panel-block.py checks PANEL- blocks only, never QA-VERDICT / QA-SCOPE / QA-HEAD). Candidate shape: a PreToolUse check on Agent prompts to reviewer types that name a PR and lack the three QA protocol lines"
+    decided: 2026-12-09

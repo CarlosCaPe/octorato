@@ -301,6 +301,8 @@ registry/fixtures/**/home/.wa-fixture/*.db
 /daemon-auth-cooldown
 /daemon-auth-status.json
 /remote-settings.json
+# Local plugin state: holds account ids, so it must never reach this public repo.
+/cc-plugin-buddy/
 
 # Fixture seeds are proof data, never private config: a seed under a fixture
 # `home/.claude/` or `home/.claude/.cache/` must be tracked, or the gate it

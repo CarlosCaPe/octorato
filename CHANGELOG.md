@@ -15,6 +15,41 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-24]: v12.8.7
+### Other
+- chore(gitignore): ignore local cc-plugin-buddy state (#509)
+- docs(changelog): backfill v12.8.6 (#508)
+
+## [2026-12-14]: v12.8.6
+### Fixes
+- fix(doctor): read the brain memory dir from memory_sync config (#507)
+### Other
+- docs(changelog): backfill v12.8.5 (#506)
+
+## [2026-12-09]: v12.8.5
+### Fixes
+- fix(tests): group-kill scan skips the harness skill copies in synced and .trash (#505)
+
+## [2026-12-09]: v12.8.4
+### Other
+- chore(registry): triage three recurrent lessons as demote (#504)
+- docs(changelog): backfill v12.8.3 (#503)
+
+## [2026-12-08]: v12.8.3
+### Fixes
+- fix(watcher): retry the Gmail token refresh on Google 5xx (#502)
+### Other
+- docs(changelog): backfill v12.8.2 (#501)
+
+## [2026-12-06]: v12.8.2
+### Other
+- ci(review): temporarily show full output of the review run (#499)
+
+## [2026-12-06]: v12.8.1
+### Other
+- ci(review): pin claude-code-action to the 2026-12-04 v1 commit (#498)
+- docs(changelog): backfill v12.8.0 (#495)
+
 ## [2026-12-05]: v12.8.0
 ### Features
 - feat(model-servers): add measured nemotron-gpu server (#494)

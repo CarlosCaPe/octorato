@@ -4825,12 +4825,20 @@ class TestNoChildWaitsForAHuman(SandboxCase):
         """
         offenders, read = [], []
         skip = {Path(x).resolve() for x in exclude}
+        HARNESS_SKILL_DIRS = {"synced", ".trash"}
         for root in roots:
             root = Path(root)
             if not root.is_dir():
                 continue
             for path in sorted(root.rglob("*.py")):
                 if path.name == "proc_group.py" or ".git" in path.parts:
+                    continue
+                # skills/synced and skills/.trash (and only those, as .gitignore
+                # names them) hold the harness's copies of third-party skills, not
+                # brain code; scanning them failed every push from a machine that
+                # had any. Anchored to the skills root so a tracked synced/ or
+                # .trash/ anywhere else is still read.
+                if root.name == "skills" and path.relative_to(root).parts[0] in HARNESS_SKILL_DIRS:
                     continue
                 if path.resolve() in skip:
                     continue
@@ -4878,16 +4886,28 @@ class TestNoChildWaitsForAHuman(SandboxCase):
             "import os\nos.kill(-group, 9)\n", encoding="utf-8")
         (planted / "benign.py").write_text(
             "import os\nos.kill(pid, 9)\n", encoding="utf-8")
-        hits, planted_read = self._scan_group_kills([planted.parent])
+        # The skip for the harness's skill copies is anchored to the skills root:
+        # a synced/ under any other root is still scanned and must fire, and one
+        # under a root named skills must not even be read.
+        (planted / "synced").mkdir()
+        (planted / "synced" / "control.py").write_text(
+            "import os\nos.killpg(group, 9)\n", encoding="utf-8")
+        skills_root = self.tmp / "skills"
+        (skills_root / "synced").mkdir(parents=True)
+        (skills_root / "synced" / "harness_copy.py").write_text(
+            "import os\nos.killpg(group, 9)\n", encoding="utf-8")
+        hits, planted_read = self._scan_group_kills([planted.parent, skills_root])
         # A hit is "<path>:<line>: <code>". Split at the ": " that ends the location
         # and then at the LAST colon: a Windows path carries its own "C:" and a split
         # at the first colon named every hit "C".
         self.assertEqual(
             sorted(Path(h.split(": ", 1)[0].rsplit(":", 1)[0]).name for h in hits),
-            ["obvious.py", "sneaky.py"],
+            ["control.py", "obvious.py", "sneaky.py"],
             f"the scan did not flag both hand-written spellings, or flagged the plain "
             f"per-pid kill that is not a group kill: {hits!r}")
-        self.assertEqual(len(planted_read), 3, planted_read)
+        self.assertEqual(len(planted_read), 4, planted_read)
+        self.assertNotIn((skills_root / "synced" / "harness_copy.py").resolve(), planted_read,
+                         "the harness's skill copy under skills/synced was scanned")
 
         roots = [BRAIN / "scripts", BRAIN / "skills", BRAIN / "templates"]
         offenders, read = self._scan_group_kills(
