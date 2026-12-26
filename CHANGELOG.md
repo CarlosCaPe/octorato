@@ -15,6 +15,11 @@ machine-generated growth ledger lives at
 
 ## [Unreleased]
 
+## [2026-12-25]: v12.8.8
+### Other
+- ci(review): turn show_full_output back off (#500)
+- docs(changelog): backfill v12.8.7 (#510)
+
 ## [2026-12-24]: v12.8.7
 ### Other
 - chore(gitignore): ignore local cc-plugin-buddy state (#509)
